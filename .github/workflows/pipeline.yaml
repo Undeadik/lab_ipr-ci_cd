@@ -1,35 +1,29 @@
 name: Pipeline
 
-on:
-  push:
-  pull_request:
+on: [push, pull_request]
 
 jobs:
   ci:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install linter
-        run: npm install -g htmlhint
-
       - name: Check HTML
-        run: htmlhint index.html
+        run: npx --yes htmlhint index.html
 
-      - name: Build image
-        run: docker build -t lab-ci-cd .
+      - name: Build
+        run: docker build -t site .
 
       - name: Smoke test container
         run: |
-          docker run -d -p 8080:80 lab-ci-cd
+          docker run -d -p 8080:80 site
           sleep 5
-          curl -fsS http://localhost:8080 | grep "GitHub"
-          echo "OK"
+          curl -fsS http://localhost:8080 | grep GitHub
+          echo OK
 
   release:
     needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
@@ -39,8 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Login
-        uses: docker/login-action@v3
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -48,5 +41,5 @@ jobs:
 
       - name: Build and push
         run: |
-          docker build -t ghcr.io/${GITHUB_REPOSITORY,,}:latest .
-          docker push ghcr.io/${GITHUB_REPOSITORY,,}:latest
+          docker build -t ghcr.io/undeadik/lab_ipr-ci_cd:latest .
+          docker push ghcr.io/undeadik/lab_ipr-ci_cd:latest
