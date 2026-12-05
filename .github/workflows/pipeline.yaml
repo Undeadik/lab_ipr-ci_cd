@@ -1,0 +1,52 @@
+name: Pipeline
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install linter
+        run: npm install -g htmlhint
+
+      - name: Check HTML
+        run: htmlhint index.html
+
+      - name: Build image
+        run: docker build -t lab-ci-cd .
+
+      - name: Smoke test container
+        run: |
+          docker run -d -p 8080:80 lab-ci-cd
+          sleep 5
+          curl -fsS http://localhost:8080 | grep "GitHub"
+          echo "OK"
+
+  release:
+    needs: ci
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          docker build -t ghcr.io/${GITHUB_REPOSITORY,,}:latest .
+          docker push ghcr.io/${GITHUB_REPOSITORY,,}:latest
